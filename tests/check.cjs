@@ -95,7 +95,7 @@ const check = (name, ok, detail = '') => {
 
   check('form method is post (no name or email in the URL if scripts are off)', (await page.locator('#signup-form').getAttribute('method')) === 'post');
 
-  const invalid = ['anna', 'anna@', 'anna@example', '@example.com', 'anna example@x.com', 'anna@@example.com', 'anna@example..com', 'anna@.com', 'anna@example.c'];
+  const invalid = ['anna', 'anna@', 'anna@example', '@example.com', 'anna example@x.com', 'anna@@example.com', 'anna@example..com', 'anna@.com', 'anna@example.c', 'anna..b@example.com', '.anna@example.com', 'anna.@example.com'];
   for (const bad of invalid) {
     await name.fill('Anna');
     await email.fill(bad);
@@ -144,10 +144,52 @@ const check = (name, ok, detail = '') => {
   check('country chosen: success, and the event is still exactly {event, plan}', (await success.isVisible()) && sameEvent, JSON.stringify(withCountry));
   check('country is cleared after a successful sign-up', (await country.inputValue()) === '');
 
+  // --- the country list holds places a store owner can live in, not uninhabited territories ---
+  const codes = await country.evaluate((el) => [...el.options].map((o) => o.value));
+  const uninhabited = ['AQ', 'BV', 'HM', 'TF', 'UM', 'GS', 'IO'].filter((code) => codes.includes(code));
+  check('country list: no uninhabited territories', uninhabited.length === 0, uninhabited.join(', '));
+  check('country list: ordinary countries are still there', ['UA', 'US', 'GB', 'DE', 'JP', 'BR'].every((code) => codes.includes(code)));
+
+  // --- a long name must not widen the page: the success message prints it ---
+  for (const longName of ['Wolfeschlegelsteinhausenbergerdorff Senior', 'A'.repeat(120)]) {
+    await name.fill(longName);
+    await email.fill('anna@example.com');
+    await submit.click();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(`long name (${longName.length} characters): success shown, no sideways scroll`, (await success.isVisible()) && width <= 390, `document width ${width}`);
+  }
+
+  // --- ordinary addresses must still be accepted (guards against a pattern that is too strict) ---
+  for (const good of ['anna@example.com', 'anna.maria+shop@example.co.uk', 'a@b.cd', 'анна@пример.рф']) {
+    await name.fill('Anna');
+    await email.fill(good);
+    await submit.click();
+    check(`valid email "${good}": accepted`, (await success.isVisible()) && !(await emailError.isVisible()));
+  }
+
   check('no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
   check('no requests to other origins', foreignRequests.length === 0, foreignRequests.join(' | '));
 
   await page.screenshot({ path: process.env.SHOT || 'tests/mobile-390.png', fullPage: true });
+
+  // --- other phone widths ---
+  for (const width of [320, 360, 412]) {
+    const narrow = await browser.newPage({ viewport: { width, height: 800 } });
+    await narrow.goto(url, { waitUntil: 'load' });
+    const docWidth = await narrow.evaluate(() => document.documentElement.scrollWidth);
+    check(`no sideways scroll at ${width} px`, docWidth <= width, `document width ${docWidth}`);
+    await narrow.close();
+  }
+
+  // --- scripts turned off: the visitor is told why sign-up does not work ---
+  const noScriptContext = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+  const noScriptPage = await noScriptContext.newPage();
+  await noScriptPage.goto(url, { waitUntil: 'load' });
+  const note = noScriptPage.locator('#signup .noscript-note');
+  const noteText = (await note.count()) === 1 ? (await note.textContent()) || '' : '';
+  check('scripts off: a visible note in the sign-up block mentions JavaScript', /JavaScript/.test(noteText) && (await note.isVisible()), noteText.trim() || 'no note');
+  await noScriptContext.close();
+
   await browser.close();
 
   const failed = results.filter((r) => !r).length;
