@@ -31,10 +31,11 @@ const benefits = [
 
 const languages = ['Deutsch', 'Français', 'Español', 'Italiano', '日本語', 'Português', 'Nederlands'];
 
-// The optional country field. The list is every ISO 3166-1 code; the English names
-// come from the locale data of the machine that builds the page, so none is typed by hand.
+// The optional country field. The list is the ISO 3166-1 codes without seven uninhabited
+// territories (AQ, BV, GS, HM, IO, TF, UM); the English names come from the locale data of
+// the machine that builds the page, so none is typed by hand.
 const COUNTRY_CODES =
-  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+  'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 const countries = COUNTRY_CODES.map((code) => ({ code, name: regionNames.of(code) })).sort((a, b) =>
   a.name.localeCompare(b.name, 'en'),
@@ -135,6 +136,11 @@ const countries = COUNTRY_CODES.map((code) => ({ code, name: regionNames.of(code
             <h2>Get the Starter plan</h2>
             <p class="signup-note">Leave your name and email and we will set up your store.</p>
 
+            {/* Without scripts the form cannot be handled, so say it instead of failing silently. */}
+            <noscript>
+              <p class="noscript-note">Sign-up needs JavaScript. Turn it on in your browser and reload this page.</p>
+            </noscript>
+
             {/* method="post": if scripts are off, the browser must not put the name and email into the URL. */}
             <form id="signup-form" method="post" novalidate>
               <div class="field">
@@ -191,9 +197,9 @@ const countries = COUNTRY_CODES.map((code) => ({ code, name: regionNames.of(code
         var emailError = document.getElementById('email-error');
         var success = document.getElementById('signup-success');
 
-        // One "@", then dot-separated domain parts (no empty part, so "a@b..com" fails),
-        // and at least two characters after the last dot.
-        var EMAIL_PATTERN = /^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]{2,}$/;
+        // Before "@": dot-separated parts, none empty (so ".a", "a." and "a..b" fail).
+        // After "@": the same rule, plus at least two characters after the last dot.
+        var EMAIL_PATTERN = /^[^\s@.]+(?:\.[^\s@.]+)*@(?:[^\s@.]+\.)+[^\s@.]{2,}$/;
 
         function showError(input, errorElement, message) {
           errorElement.textContent = message;
@@ -491,6 +497,12 @@ const countries = COUNTRY_CODES.map((code) => ({ code, name: regionNames.of(code
     gap: 20px;
   }
 
+  /* Grid columns may shrink below their content, so a long word (a name in the
+     success message) wraps instead of widening the page. */
+  .offer-grid > * {
+    min-width: 0;
+  }
+
   .price-card,
   .signup {
     padding: 26px 22px;
@@ -601,6 +613,15 @@ const countries = COUNTRY_CODES.map((code) => ({ code, name: regionNames.of(code
   form .button {
     width: 100%;
     margin-top: 4px;
+  }
+
+  .noscript-note {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #fdf0ee;
+    color: var(--error);
+    font-weight: 600;
   }
 
   .success {
