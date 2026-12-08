@@ -18,11 +18,12 @@ Live page: https://basilliy.github.io/versalo-landing/
 | Three benefit blocks | `benefits` array |
 | Pricing card: Starter, $19/month | `.price-card` |
 | Form with name and email, errors next to the field | `#signup-form`; each error is the element right after its input |
+| Country (optional, added after the task's required fields) | `select[name="country"]`; the list is built from ISO 3166-1 codes at build time. It is never required and is not added to the `generate_lead` event |
 | Success message without a reload | `submit` handler calls `preventDefault()` and shows `#signup-success` |
 | `window.dataLayer.push({event: "generate_lead", plan: "starter"})` | same handler, only after both fields are valid |
 | Title, description, Open Graph tags, canonical | `<head>`; URLs are absolute and built from `site` and `base` in `astro.config.mjs` |
 | 390 px without sideways scrolling | mobile-first CSS, one column below 760 px |
-| Mobile performance | one HTML response of about 12 KB, no blocking requests |
+| Mobile performance | one HTML response of about 21 KB (under 7 KB gzipped), no blocking requests |
 
 ## Run it
 
@@ -42,6 +43,7 @@ npm run preview  # serves dist/
 - an empty form, a name of spaces only, and nine invalid emails each show an error and send no event;
 - a valid form (submitted with the Enter key) shows the success message, does not navigate, and pushes exactly one `{event: "generate_lead", plan: "starter"}`;
 - a data layer created earlier by a tag manager is kept, not replaced;
+- the country field is optional, fits the form at 390 px, and choosing a country does not change the event;
 - the name is printed as text, not HTML;
 - no console errors and no requests to other origins.
 
