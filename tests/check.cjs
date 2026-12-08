@@ -123,6 +123,27 @@ const check = (name, ok, detail = '') => {
   await submit.click(); // the form was reset, so this is an empty submit again
   check('after success an empty submit shows errors and hides success', (await nameError.isVisible()) && !(await success.isVisible()) && (await leads()).length === 1);
 
+  // --- optional country ---
+  const country = page.locator('#signup-form select[name="country"]');
+  const countryInfo = await country.evaluate((el) => ({
+    required: el.required,
+    first: el.options[0].value,
+    count: el.options.length,
+    label: document.querySelector('label[for="' + el.id + '"]')?.textContent.replace(/\s+/g, ' ').trim() || '',
+    widerThanForm: el.getBoundingClientRect().width > el.form.getBoundingClientRect().width + 0.5,
+  }));
+  check('country: optional select with a label and an empty first option', !countryInfo.required && countryInfo.first === '' && /Country/.test(countryInfo.label), JSON.stringify(countryInfo));
+  check('country: full list, select not wider than the form', countryInfo.count > 200 && !countryInfo.widerThanForm, `${countryInfo.count} options`);
+
+  await name.fill('Olena');
+  await email.fill('olena@example.com');
+  await country.selectOption('UA');
+  await submit.click();
+  const withCountry = await leads();
+  const sameEvent = withCountry.length === 2 && withCountry.every((e) => JSON.stringify(e) === JSON.stringify({ event: 'generate_lead', plan: 'starter' }));
+  check('country chosen: success, and the event is still exactly {event, plan}', (await success.isVisible()) && sameEvent, JSON.stringify(withCountry));
+  check('country is cleared after a successful sign-up', (await country.inputValue()) === '');
+
   check('no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
   check('no requests to other origins', foreignRequests.length === 0, foreignRequests.join(' | '));
 
